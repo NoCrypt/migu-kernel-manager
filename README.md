@@ -1,9 +1,10 @@
 # Migu Kernel Manager (kmgr)
 
 A KernelSU module kernel manager as an offline WebUI, for arm64 Android (Linux 4.19). 
-Flash the zip, then open the WebUI from your manager's module card (reboot only if your 
-manager asks you to apply the module). You never need to edit a file, write JSON, or put
-anything into the module directory.
+Flash the zip, then open the WebUI from your manager's module card. On managers that
+support hot install the new version is live when installation finishes; otherwise reboot
+when the manager asks. You never need to edit a file, write JSON, or put anything into the
+module directory.
 
 Works with KernelSU, KernelSU Next, APatch and WebUI X managers (anything that injects the `ksu`
 WebUI object).
@@ -12,9 +13,22 @@ WebUI object).
 
 1. Download `kmgr.zip`.
 2. Install it from your KernelSU/APatch manager (Modules → Install from storage).
-3. Open the module's WebUI from the module card. No reboot needed.
+3. Open the module's WebUI from the module card. If the manager asks for a reboot, reboot.
 
 Nothing is changed until you act. All values are read live from your kernel.
+
+### Hot install
+
+On managers that support it (KernelSU and KernelSU Next export
+`KSU_HAS_HOT_INSTALL=true`), `customize.sh` requests a
+[hot install](https://kernelsu.org/guide/module.html#hot-install), so the new binary, WebUI and
+`module.prop` are live as soon as the zip finishes installing. KernelSU then runs `hotinstall.sh`,
+which checks that the new binary starts and restarts the opt-in thermal-hold watcher from it.
+
+A hot install never runs boot stages early, so these still apply on the next boot, exactly as
+KernelSU documents: `system.prop` (the build.prop overrides), `post-fs-data.sh` and `service.sh`.
+On older managers, or if KernelSU reports that the hot install was skipped, the module stays
+staged in `modules_update`; reboot to apply it.
 
 ## How it works
 
@@ -69,8 +83,8 @@ expose it, and it is hidden on purpose rather than guessed.
 - Colour calibration (KCAL) is hidden entirely if your kernel does not provide the nodes.
 - I/O stats rely on `/proc/diskstats`; kernels that do not account block I/O (some custom builds) show the
   I/O tab flat at zero
-- Some managers stage a module install into `modules_update` and apply it on the next reboot, so the WebUI
-  button may not appear until then. That is the manager, not the module.
+- On managers without hot install (or if the hot install fails), an update is staged in
+  `modules_update` and applied on the next reboot. Reboot when the manager asks.
 - Some managers cache the WebUI bundle. If an update does not appear, clear the manager's WebView cache
   (reinstall or force-stop the manager) and reopen the module.
 - The module is built for arm64. Other devices will work only if their nodes match.

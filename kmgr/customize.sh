@@ -10,21 +10,27 @@ if [ -f "$MODPATH/bin/kmgr" ]; then
 fi
 # KernelSU sets the webroot permissions and SELinux context itself on install.
 
-# KernelSU stages an install (files in modules_update + an 'update' marker) and
-# only applies it on reboot. The manager's WebUI button appears once 'webroot'
-# exists in the ACTIVE module dir, so mirror the runtime pieces there to make
-# the WebUI usable right away. The staged update replaces them (same files) at
-# the next reboot. On managers that install directly, MODPATH == ACTIVE and
-# this is skipped.
-ACTIVE=/data/adb/modules/kmgr
-if [ -n "$MODPATH" ] && [ "$MODPATH" != "$ACTIVE" ]; then
-  mkdir -p "$ACTIVE" 2>/dev/null
-  cp -af "$MODPATH/module.prop" "$ACTIVE/module.prop" 2>/dev/null
-  rm -rf "$ACTIVE/bin" "$ACTIVE/webroot" 2>/dev/null
-  cp -af "$MODPATH/bin" "$ACTIVE/" 2>/dev/null
-  cp -af "$MODPATH/webroot" "$ACTIVE/" 2>/dev/null
-  [ -x "$ACTIVE/bin/kmgr" ] || chmod 755 "$ACTIVE/bin/kmgr" 2>/dev/null
+# --- Hot install -------------------------------------------------------------
+# Current KernelSU (and managers that follow it) export KSU_HAS_HOT_INSTALL
+# when they understand MODULE_HOT_INSTALL_REQUEST. Ask for a hot install so the
+# new binary and WebUI are swapped into /data/adb/modules/kmgr as soon as this
+# script returns, with no reboot and no 'update' flag left behind. KernelSU then
+# runs hotinstall.sh from the new module with a 30s budget and shows its output.
+#
+# This module owns no system/ files, so nothing needs to wait for a mount
+# (the guard keeps it that way if system/ is ever added). system.prop, initrc/
+# and the boot scripts still apply on the next boot, as with any hot install.
+#
+# Older managers ignore the request and stage the install in modules_update:
+# the module (and its WebUI) is only live after a reboot.
+if [ "$KSU_HAS_HOT_INSTALL" = true ] && [ ! -d "$MODPATH/system" ]; then
+  export MODULE_HOT_INSTALL_REQUEST=true
+  if [ -f "$MODPATH/hotinstall.sh" ]; then
+    export MODULE_HOT_RUN_SCRIPT=hotinstall.sh
+  fi
+  ui_print "- Hot install requested: the module applies when installation finishes"
+else
+  ui_print "- Reboot to apply the module"
 fi
 
-ui_print "- Open the WebUI from your manager's module card (no reboot needed)"
 ui_print "- Done."
