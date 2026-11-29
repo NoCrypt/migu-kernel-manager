@@ -21,6 +21,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify versions match the release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          tag="${RELEASE_TAG#v}"
+          module_ver="$(sed -n 's/^version=//p' kmgr/module.prop)"
+          module_ver="${module_ver#v}"
+          cargo_ver="$(sed -n 's/^version = "\([^"]*\)"/\1/p' src/kmgr/Cargo.toml | head -n 1)"
+          cargo_ver="${cargo_ver#v}"
+          webui_ver="$(sed -n 's/^  "version": "\([^"]*\)",/\1/p' src/webui/package.json | head -n 1)"
+          webui_ver="${webui_ver#v}"
+          status=0
+          for pair in "kmgr/module.prop:$module_ver" "src/kmgr/Cargo.toml:$cargo_ver" "src/webui/package.json:$webui_ver"; do
+            file=${pair%%:*}
+            version=${pair#*:}
+            if [ "$version" != "$tag" ]; then
+              echo "::error file=$file::$version does not match release tag $RELEASE_TAG"
+              status=1
+            fi
+          done
+          exit "$status"
+
       - name: Set up Rust (aarch64-linux-android)
         uses: dtolnay/rust-toolchain@stable
         with:

@@ -1,6 +1,6 @@
 id=kmgr
 name=Migu Kernel Manager
-version=v0.2.0
-versionCode=2
+version=v0.2.1
+versionCode=3
 author=NoCrypt
 description=Migu Kernel Manager: a kernel manager with an offline WebUI. Nothing is changed until you act.
